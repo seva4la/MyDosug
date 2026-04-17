@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
@@ -36,16 +39,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.mydosug.presentation.UserViewModel
+import androidx.navigation.fragment.findNavController
+import com.example.mydosug.R
+import com.example.mydosug.presentation.authentication.AuthScreenState
+import com.example.mydosug.presentation.register.RegisterScreenState
+import com.example.mydosug.presentation.register.RegisterState
+import com.example.mydosug.presentation.register.RegisterViewModel
 import com.example.mydosug.ui.theme.MyDosugTheme
-
-
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 
 class RegistrationFragment: Fragment() {
 
-    val userViewModel: UserViewModel by viewModels()
+    val registerViewModel: RegisterViewModel by viewModel()
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+    }
+
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -53,11 +64,47 @@ class RegistrationFragment: Fragment() {
         savedInstanceState: Bundle?
     ): View {
         return ComposeView(requireContext()).apply {
-
             setContent {
                 MyDosugTheme {
-                    Registration(
-                        userViewModel
+                    RegistrationScreen(
+                        onAuthorizationClick = {
+                            findNavController().navigate(R.id.action_registrationFragment_to_authorizationFragment)
+                        },
+                        onEnterNameFragment ={
+                            findNavController().navigate(R.id.action_registrationFragment_to_enterNameFragment)
+                        },
+                        registerViewModel
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+
+@Composable
+fun RegistrationScreen(
+    onAuthorizationClick: () -> Unit,
+    onEnterNameFragment: () -> Unit,
+    registerViewModel: RegisterViewModel
+){
+
+    val viewState: State<RegisterScreenState> = registerViewModel.registerScreenState.collectAsState()
+
+    when(registerViewModel.registerStatus.collectAsState().value){
+
+        RegisterState.Success -> onEnterNameFragment()
+
+        RegisterState.Initial -> {
+            when (val result = viewState.value){
+                is RegisterScreenState.RegisterContent -> {
+                    RegInitial(
+                        viewState = result,
+                        onAuthorizationClick,
+                        onLoginChange = {login -> registerViewModel.loginChange(login)},
+                        onPasswordChange = {password -> registerViewModel.passwordChange(password)},
+                        createUser = {login, password -> registerViewModel.createUser(login, password)}
                     )
                 }
             }
@@ -67,18 +114,13 @@ class RegistrationFragment: Fragment() {
 
 
 @Composable
-fun Registration(
-    userViewModel: UserViewModel,
+fun RegInitial(
+    viewState: RegisterScreenState.RegisterContent,
+    onAuthorizationClick: () -> Unit,
+    onLoginChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    createUser: (String, String) -> Unit
 ) {
-    var login by remember { mutableStateOf<String>("") }
-    var password by remember { mutableStateOf<String>("") }
-
-    val username by userViewModel.username.observeAsState()
-
-    username?.let {
-        Log.d("UserName", it.toString())
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -95,41 +137,33 @@ fun Registration(
                 fontSize = 25.sp,
                 modifier = Modifier.padding(bottom = 10.dp)
             )
-            Text("Введите логин")
+
             TextField(
-                value = login,
-                label = { Text("Логин") },
-                onValueChange = { login = it })
-            Text("Введите пароль")
+                value = viewState.login,
+                label = {Text("Логин")},
+                onValueChange = {onLoginChange(it)}
+            )
+
             TextField(
-                value = password,
-                label = { Text("Пароль") },
-                onValueChange = { password = it })
+                value = viewState.password,
+                label = {Text("Пароль")},
+                onValueChange = {onPasswordChange(it)}
+            )
+
             Button(
                 onClick = {
-                    userViewModel.createUser(login, password)
+                    createUser(viewState.login, viewState.password)
                 }) {
                 Text("Принять")
             }
-            Text(text = buildAnnotatedString {
-                withLink(
-                    LinkAnnotation.Clickable(
-                        tag = "example_tag",
-                        styles = TextLinkStyles(
-                            style = SpanStyle(
-                                color = Color.Blue,
-                                textDecoration = TextDecoration.Underline
-                            )
-                        )
-                    ) {
-                        Log.d("MyTag", "Ссылка нажата!")
-                    }
-                ) {
-                    append("Авторизация")
-                }
-            }
+            Text(
+                text = "Авторизация",
+                fontSize = 15.sp,
+                color = Color.Blue,
+                modifier = Modifier.clickable {
+                    onAuthorizationClick()
+                }// скобочки только для передачи аргумента в лямбда функцию
             )
-
         }
     }
 }
@@ -139,7 +173,12 @@ fun Registration(
 @Composable
 fun CheckRegistration() {
     MyDosugTheme {
-        val userViewModel: UserViewModel = viewModel()
-        Registration(userViewModel)
+        RegInitial(
+            viewState = RegisterScreenState.RegisterContent(),
+            onAuthorizationClick = {},
+            onLoginChange = {},
+            onPasswordChange = {},
+            createUser = {string, string1 -> }
+        )
     }
 }

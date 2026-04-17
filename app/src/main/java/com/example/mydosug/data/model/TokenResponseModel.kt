@@ -3,7 +3,7 @@ package com.example.mydosug.data.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TokenModel(
+data class TokenResponseModel(
     val refresh: String,
     val access: String
 )
